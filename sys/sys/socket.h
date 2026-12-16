@@ -173,7 +173,13 @@ typedef	__uintptr_t	uintptr_t;
 #define	SO_TS_CLOCK	0x1017		/* int; clock type used for SO_TIMESTAMP */
 #define	SO_MAX_PACING_RATE	0x1018	/* uint32_t; socket's max TX pacing rate (Linux name) */
 #define	SO_DOMAIN	0x1019		/* int; get socket domain */
+#define	SO_USER_TAG	0x101a		/* char[]; arbitrary user tag string */
 #define	SO_SPLICE	0x1023		/* struct splice; splice data to other socket */
+#endif
+
+#if __BSD_VISIBLE
+/* Maximum length of an SO_USER_TAG string, excluding the terminating NUL. */
+#define	SO_USER_TAG_MAXLEN	256
 #endif
 
 #if __BSD_VISIBLE

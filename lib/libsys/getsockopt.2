@@ -25,7 +25,7 @@
 .\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 .\" SUCH DAMAGE.
 .\"
-.Dd June 3, 2026
+.Dd December 16, 2026
 .Dt GETSOCKOPT 2
 .Os
 .Sh NAME
@@ -187,6 +187,7 @@ The following options are recognized in
 .It Dv SO_LISTENQLEN Ta "get complete queue length of the socket (get only)"
 .It Dv SO_LISTENINCQLEN Ta "get incomplete queue length of the socket (get only)"
 .It Dv SO_USER_COOKIE Ta "set the 'so_user_cookie' value for the socket (uint32_t, set only)"
+.It Dv SO_USER_TAG Ta "get or set an arbitrary string tag on the socket (char[])"
 .It Dv SO_TS_CLOCK Ta "set specific format of timestamp returned by SO_TIMESTAMP"
 .It Dv SO_MAX_PACING_RATE Ta "set the maximum transmit rate in bytes per second for the socket"
 .It Dv SO_NO_OFFLOAD Ta "disables protocol offloads"
@@ -377,6 +378,19 @@ The default value for the field is 0.
 As an example, the value can be used as the skipto target or
 pipe number in
 .Nm ipfw/dummynet .
+.Pp
+.Dv SO_USER_TAG
+attaches an arbitrary, application-defined string to the socket.
+The option value is a character buffer of up to
+.Dv SO_USER_TAG_MAXLEN
+(256) characters, optionally followed by a terminating NUL;
+longer values are rejected with
+.Er EINVAL .
+Setting a zero-length or empty value clears the tag.
+When read, the tag is returned as a NUL-terminated string, which is
+empty if no tag has been set.
+The tag is not inherited by sockets returned from
+.Xr accept 2 .
 .Pp
 .Dv SO_ACCEPTFILTER
 places an
