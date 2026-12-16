@@ -211,6 +211,7 @@ so_gen_t	so_gencnt;	/* generation count for sockets */
 
 MALLOC_DEFINE(M_SONAME, "soname", "socket name");
 MALLOC_DEFINE(M_PCB, "pcb", "protocol control block");
+static MALLOC_DEFINE(M_SOTAG, "sotag", "socket user tag (SO_USER_TAG)");
 
 #define	VNET_SO_ASSERT(so)						\
 	VNET_ASSERT(curvnet != NULL,					\
@@ -938,6 +939,7 @@ sodealloc(struct socket *so)
 		sx_destroy(&so->so_rcv_sx);
 	}
 	crfree(so->so_cred);
+	free(so->so_user_tag, M_SOTAG);
 	mtx_destroy(&so->so_lock);
 	uma_zfree(socket_zone, so);
 }
@@ -4009,6 +4011,47 @@ stdopt:
 			so->so_user_cookie = val32;
 			break;
 
+		case SO_USER_TAG: {
+			char *tag, *otag;
+			size_t len;
+
+			/*
+			 * Accept up to SO_USER_TAG_MAXLEN characters, with or
+			 * without a terminating NUL.  A zero-length or empty
+			 * string clears the tag.
+			 */
+			len = sopt->sopt_valsize;
+			if (len > SO_USER_TAG_MAXLEN + 1) {
+				error = EINVAL;
+				goto bad;
+			}
+			tag = NULL;
+			if (len > 0) {
+				tag = malloc(SO_USER_TAG_MAXLEN + 1, M_SOTAG,
+				    M_WAITOK | M_ZERO);
+				error = sooptcopyin(sopt, tag, len, len);
+				if (error) {
+					free(tag, M_SOTAG);
+					goto bad;
+				}
+				if (strnlen(tag, len) > SO_USER_TAG_MAXLEN) {
+					free(tag, M_SOTAG);
+					error = EINVAL;
+					goto bad;
+				}
+				if (tag[0] == '\0') {
+					free(tag, M_SOTAG);
+					tag = NULL;
+				}
+			}
+			SOCK_LOCK(so);
+			otag = so->so_user_tag;
+			so->so_user_tag = tag;
+			SOCK_UNLOCK(so);
+			free(otag, M_SOTAG);
+			break;
+		}
+
 		case SO_SNDBUF:
 		case SO_RCVBUF:
 		case SO_SNDLOWAT:
@@ -4387,6 +4430,19 @@ integer:
 		case SO_MAX_PACING_RATE:
 			optval = so->so_max_pacing_rate;
 			goto integer;
+
+		case SO_USER_TAG: {
+			char tag[SO_USER_TAG_MAXLEN + 1];
+
+			SOCK_LOCK(so);
+			if (so->so_user_tag != NULL)
+				strlcpy(tag, so->so_user_tag, sizeof(tag));
+			else
+				tag[0] = '\0';
+			SOCK_UNLOCK(so);
+			error = sooptcopyout(sopt, tag, strlen(tag) + 1);
+			break;
+		}
 
 		case SO_SPLICE: {
 			off_t n;
